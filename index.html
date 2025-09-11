@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>8ビート練習BGM</title>
+  <title>8ビート練習BGM（BPM可変 / iPhone対応）</title>
   <style>
     :root { --bg:#0b0d12; --panel:#121520; --ink:#e8eefc; --muted:#9fb3d9; --accent:#5ae2ff; --accent2:#7cff6b; }
     *{box-sizing:border-box}
     html,body{height:100%}
     body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP","Helvetica Neue",Arial; background:var(--bg); color:var(--ink)}
-    .wrap{max-width:960px;margin:0 auto;padding:16px}
+    .wrap{max-width:980px;margin:0 auto;padding:16px}
     h1{font-size:clamp(20px,4vw,28px);margin:0 0 10px;letter-spacing:.02em}
     .panel{background:linear-gradient(180deg,#121520,#0e1119);border:1px solid #21263a;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -17,7 +17,7 @@
     label{font-size:13px;color:var(--muted)}
     input[type=range]{width:100%}
     input[type=number]{width:90px;padding:6px 8px;border-radius:8px;border:1px solid #2a3150;background:#0b0e16;color:var(--ink)}
-    select{width:160px;padding:6px 8px;border-radius:8px;border:1px solid #2a3150;background:#0b0e16;color:var(--ink)}
+    select{width:170px;padding:6px 8px;border-radius:8px;border:1px solid #2a3150;background:#0b0e16;color:var(--ink)}
     .btn{appearance:none;border:1px solid #2a3150;background:#12192b;color:var(--ink);padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;transition:.15s}
     .btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
     .btn:active{transform:translateY(0)}
@@ -34,7 +34,7 @@
 <body>
   <div class="wrap">
     <div class="topbar">
-      <h1>8ビート練習BGM</h1>
+      <h1>8ビート練習BGM（BPM可変 / iPhone対応）</h1>
       <!-- クリック・インジケーター（上部／棒状×4。拍頭=左端） -->
       <div class="bars" id="beatBars">
         <div class="bar" data-i="0"></div>
@@ -79,11 +79,15 @@
           </div>
           <div class="row">
             <label>ギター音量</label>
-            <input id="volGtr" type="range" min="0" max="1" step="0.01" value="0.35" />
+            <input id="volGtr" type="range" min="0" max="1" step="0.01" value="0.32" />
+          </div>
+          <div class="row">
+            <label>メロディ音量</label>
+            <input id="volMel" type="range" min="0" max="1" step="0.01" value="0.28" />
           </div>
           <div class="row">
             <label>ベース音量</label>
-            <input id="volBass" type="range" min="0" max="1" step="0.01" value="0.25" />
+            <input id="volBass" type="range" min="0" max="1" step="0.01" value="0.22" />
           </div>
           <div class="row" style="align-items:center;gap:10px;">
             <label>ギター配置</label>
@@ -99,6 +103,13 @@
         </div>
         <div>
           <div class="row">
+            <label>スタイル</label>
+            <select id="style">
+              <option value="rock" selected>Rock</option>
+              <option value="pops">Pops</option>
+            </select>
+          </div>
+          <div class="row">
             <label>キー</label>
             <select id="modeKey">
               <option value="C" selected>C（メジャー）</option>
@@ -106,7 +117,7 @@
             </select>
           </div>
           <div class="row">
-            <label>進行</label>
+            <label>進行（約10種）</label>
             <select id="progressionSel"></select>
           </div>
           <div class="row">
@@ -193,16 +204,13 @@
   // ギター（歪みON/OFF対応）
   function scheduleGuitarChord(time, midis, vol=0.35){
     const distOn = document.getElementById('distOn').checked;
-    const preBus = getCtx().createGain(); // 各発音を合流
+    const preBus = getCtx().createGain();
     const postBus = getCtx().createGain(); postBus.gain.value = vol; postBus.connect(master);
-
-    let chainHead = preBus;
     if (distOn) {
-      const sh = makeShaper(0.7); const lpf = makeLPF(3800); chainHead.connect(sh).connect(lpf).connect(postBus);
+      const sh = makeShaper(0.7); const lpf = makeLPF(3800); preBus.connect(sh).connect(lpf).connect(postBus);
     } else {
-      const lpf = makeLPF(4200); chainHead.connect(lpf).connect(postBus);
+      const lpf = makeLPF(4200); preBus.connect(lpf).connect(postBus);
     }
-
     midis.forEach((m,i)=>{
       const freq=440*Math.pow(2,(m-69)/12); const det=(i-1)*0.002;
       const osc1=getCtx().createOscillator(); osc1.type='sawtooth'; osc1.frequency.setValueAtTime(freq*(1+det), time);
@@ -216,6 +224,57 @@
 
   // ベース
   function scheduleBass(time,midi,vol=0.25){ const freq=440*Math.pow(2,(midi-69)/12); const osc=getCtx().createOscillator(); osc.type='sine'; osc.frequency.setValueAtTime(freq,time); const lpf=makeLPF(1800); const eg=getCtx().createGain(); eg.gain.setValueAtTime(0,time); eg.gain.linearRampToValueAtTime(1,time+0.006); eg.gain.exponentialRampToValueAtTime(0.0001,time+0.26); const g=getCtx().createGain(); g.gain.value=vol; osc.connect(eg).connect(lpf).connect(g).connect(master); osc.start(time); osc.stop(time+0.35); }
+
+  // ===== メロディ（コードに合う音を自動生成） =====
+  function scheduleMelodyBar(barStartTime, chordMidis){
+    const style = document.getElementById('style').value; // 'rock' | 'pops'
+    const vol = parseFloat(document.getElementById('volMel').value);
+    if (vol <= 0.001) return;
+    const bpm = parseInt(document.getElementById('bpm').value,10);
+    const spb = 60 / bpm; // sec per beat
+    const spe = spb/2;    // eighth
+
+    // 音色：クリーン寄りのリード（方形＋LPF＋微ビブラート）
+    function note(time, midi, len=0.22){
+      const freq=440*Math.pow(2,(midi-69)/12);
+      const osc = getCtx().createOscillator(); osc.type='square';
+      // ささやかなビブラート
+      const lfo = getCtx().createOscillator(); lfo.type='sine'; lfo.frequency.value=5.2; // Hz
+      const lfoGain = getCtx().createGain(); lfoGain.gain.value = 2; // ±2Hz程度
+
+      const lpf = makeLPF(3200);
+      const g   = getCtx().createGain(); g.gain.value = vol;
+
+      // EG（短いアタック→減衰）
+      const eg = getCtx().createGain();
+      eg.gain.setValueAtTime(0, time);
+      eg.gain.linearRampToValueAtTime(1, time+0.006);
+      eg.gain.exponentialRampToValueAtTime(0.0001, time + len);
+
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      osc.frequency.setValueAtTime(freq, time);
+      osc.connect(eg).connect(lpf).connect(g).connect(master);
+      lfo.start(time);
+      osc.start(time);
+      const stopT = time + Math.max(0.3, len+0.05);
+      osc.stop(stopT); lfo.stop(stopT);
+    }
+
+    // コードトーンを1オクターブ上に
+    const root = chordMidis[0]+12, third = chordMidis[1]+12, fifth = chordMidis[2]+12;
+
+    if (style === 'rock'){
+      // Rock: 8分連続リフ（R-5-R-3 | R-5-R-3）
+      const seq = [root,fifth,root,third, root,fifth,root,third];
+      for (let i=0;i<8;i++) note(barStartTime + i*spe, seq[i], 0.20);
+    } else {
+      // Pops: シンコペ＋パッシング（R - & R - | 3 - & 5 - ）
+      const times = [0, 1*spe, 2*spe, 3*spe, 4*spe, 5*spe, 6*spe, 7*spe];
+      const seq   = [root, root, third, third, fifth, fifth, third, root];
+      const lens  = [0.23,0.18, 0.23,0.18, 0.23,0.18, 0.23,0.18];
+      for (let i=0;i<8;i++) note(barStartTime + times[i], seq[i], lens[i]);
+    }
+  }
 
   // ===== スケジューラ =====
   let playing=false,nextNoteTime=0,currentBeat=0,beatInBar=0,barForProg=0,timerId=null,endTime=0;
@@ -235,6 +294,11 @@
         else if(pattern==='1234') scheduleGuitarChord(nextNoteTime, midis, volG*0.9);
       }
       scheduleBass(nextNoteTime, bassMidi, volB);
+
+      // メロディは各小節頭でまとめてスケジュール
+      if (beatInBar === 0) {
+        scheduleMelodyBar(nextNoteTime, midis);
+      }
 
       // 上部インジケータ更新（棒×4）
       document.querySelectorAll('#beatBars .bar').forEach((b,i)=> b.classList.toggle('active', i===beatInBar));
