@@ -1,329 +1,199 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>8ビート練習BGM（BPM可変 / iPhone対応）</title>
+  <title>8小節ループ練習用プレイヤー（Rock/Pops切替）</title>
   <style>
-    :root { --bg:#0b0d12; --panel:#121520; --ink:#e8eefc; --muted:#9fb3d9; --accent:#5ae2ff; --accent2:#7cff6b; }
-    *{box-sizing:border-box}
-    html,body{height:100%}
-    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP","Helvetica Neue",Arial; background:var(--bg); color:var(--ink)}
-    .wrap{max-width:980px;margin:0 auto;padding:16px}
-    h1{font-size:clamp(20px,4vw,28px);margin:0 0 10px;letter-spacing:.02em}
-    .panel{background:linear-gradient(180deg,#121520,#0e1119);border:1px solid #21263a;border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-    .row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
-    label{font-size:13px;color:var(--muted)}
-    input[type=range]{width:100%}
-    input[type=number]{width:90px;padding:6px 8px;border-radius:8px;border:1px solid #2a3150;background:#0b0e16;color:var(--ink)}
-    select{width:170px;padding:6px 8px;border-radius:8px;border:1px solid #2a3150;background:#0b0e16;color:var(--ink)}
-    .btn{appearance:none;border:1px solid #2a3150;background:#12192b;color:var(--ink);padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;transition:.15s}
-    .btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
-    .btn:active{transform:translateY(0)}
-    .btn-primary{border-color:#1a768a;background:linear-gradient(180deg,#163649,#0e2732);color:#caf7ff}
-    .btn-danger{border-color:#5a1a1a;background:linear-gradient(180deg,#3b1313,#2a0d0d);color:#ffd8d8}
-    .tiny{font-size:12px;color:var(--muted)}
-    .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-    /* 棒状の4拍インジケータ */
-    .bars{display:flex;gap:6px;align-items:center}
-    .bar{width:38px;height:10px;border-radius:6px;border:1px solid #2a3150;background:#0b0f18;box-shadow:inset 0 0 6px rgba(0,0,0,.5)}
-    .bar.active{background:linear-gradient(90deg,var(--accent),var(--accent2));box-shadow:0 0 12px rgba(122,255,160,.5)}
+    :root{--bg:#0e0f14;--fg:#e9eef5;--muted:#9aa4b2;--accent:#5bd4ff;--panel:#171925;--panel2:#1f2233;--ok:#7ef27e;--warn:#ffd76a}
+    html,body{background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,"Noto Sans JP",sans-serif;margin:0}
+    .wrap{max-width:960px;margin:16px auto;padding:12px}
+    h1{font-weight:700;font-size:20px;margin:0 0 8px}
+    .row{display:flex;flex-wrap:wrap;gap:14px}
+    .card{background:var(--panel);border:1px solid #22263a;border-radius:14px;padding:14px;flex:1;min-width:260px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type="range"]{width:100%}
+    select, input[type="number"], button{background:var(--panel2);border:1px solid #2b3050;color:var(--fg);padding:10px 12px;border-radius:12px;font-size:16px}
+    button{cursor:pointer}
+    button.primary{background:linear-gradient(180deg,#2e7cff,#1b56e7);border-color:#1a3b9d}
+    button.primary.running{background:linear-gradient(180deg,#3ecd7a,#0f9a4f);border-color:#117844}
+    .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:10px}
+    .cell{height:20px;border-radius:8px;background:#15172a;border:1px solid #202647;position:relative}
+    .cell.active::after{content:"";position:absolute;inset:0;border:2px solid var(--accent);border-radius:8px;box-shadow:0 0 10px var(--accent) inset}
+    .mini{font-size:12px;color:var(--muted)}
+    .sliders{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .hint{color:#b1b8c6}
+    .small{font-size:12px}
+    .kbd{font:600 12px ui-monospace,monospace;border:1px solid #2e345a;background:#0f1220;padding:2px 6px;border-radius:6px}
+    @media (max-width: 430px){
+      .wrap{margin:8px auto;padding:8px}
+      .sliders{grid-template-columns:repeat(2,1fr);gap:16px}
+      .cell{height:14px}
+      .row[style*="align-items:center"]{gap:10px}
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
-      <h1>8ビート練習BGM（BPM可変 / iPhone対応）</h1>
-      <!-- クリック・インジケーター（上部／棒状×4。拍頭=左端） -->
-      <div class="bars" id="beatBars">
-        <div class="bar" data-i="0"></div>
-        <div class="bar" data-i="1"></div>
-        <div class="bar" data-i="2"></div>
-        <div class="bar" data-i="3"></div>
-      </div>
-    </div>
+    <h1>8小節ループ練習用プレイヤー <span class="small hint">（Rock / Pops 切替、クリック付き）</span></h1>
+    
 
-    <div class="panel">
-      <div class="grid">
-        <div>
-          <div class="row">
+    <div class="row">
+      <div class="card" style="flex:2">
+        <div class="row" style="align-items:center; gap:10px; margin-bottom:10px">
+          <div>
+            <label>楽曲テイスト</label>
+            <select id="taste">
+              <option value="rock">Rock（WANDS風）</option>
+              <option value="cool">Cool（B'z風）</option>
+              <option value="pops">Pops（from the edge風）</option>
+            </select>
+          </div>
+          <div>
             <label>BPM</label>
-            <input id="bpm" type="range" min="40" max="140" step="1" value="60" />
-            <input id="bpmNum" type="number" min="40" max="140" step="1" value="60" />
+            <input id="bpm" type="number" min="40" max="200" step="1" value="104" />
           </div>
-          <div class="row">
-            <button id="tap" class="btn">TAP</button>
-            <span class="tiny">4回以上でTAPテンポ</span>
+          <div>
+            <label>トランスポーズ（半音）</label>
+            <input id="transpose" type="number" min="-12" max="12" step="1" value="0" />
           </div>
-          <div class="row">
-            <button id="minus5" class="btn">-5</button>
-            <button id="minus1" class="btn">-1</button>
-            <button id="plus1" class="btn">+1</button>
-            <button id="plus5" class="btn">+5</button>
-          </div>
-          <div class="row">
-            <label>尺</label>
-            <select id="minutes">
-              <option value="1">1分</option>
-              <option value="3">3分</option>
-              <option value="5" selected>5分</option>
-              <option value="10">10分</option>
-            </select>
+          <div style="margin-left:auto">
+            <label>&nbsp;</label>
+            <button id="btn" class="primary">▶ 再生</button>
           </div>
         </div>
-        <div>
-          <div class="row">
-            <label>クリック音量</label>
-            <input id="volClick" type="range" min="0" max="1" step="0.01" value="0.6" />
-          </div>
-          <div class="row">
-            <label>ギター音量</label>
-            <input id="volGtr" type="range" min="0" max="1" step="0.01" value="0.32" />
-          </div>
-          <div class="row">
-            <label>メロディ音量</label>
-            <input id="volMel" type="range" min="0" max="1" step="0.01" value="0.28" />
-          </div>
-          <div class="row">
-            <label>ベース音量</label>
-            <input id="volBass" type="range" min="0" max="1" step="0.01" value="0.22" />
-          </div>
-          <div class="row" style="align-items:center;gap:10px;">
-            <label>ギター配置</label>
-            <select id="gtrPattern">
-              <option value="13" selected>拍1&3でコード</option>
-              <option value="1234">全拍で軽く</option>
-              <option value="off">伴奏オフ</option>
-            </select>
-            <label style="display:flex;align-items:center;gap:6px;">
-              <input id="distOn" type="checkbox" checked /> 歪みON
-            </label>
-          </div>
-        </div>
-        <div>
-          <div class="row">
-            <label>スタイル</label>
-            <select id="style">
-              <option value="rock" selected>Rock</option>
-              <option value="pops">Pops</option>
-            </select>
-          </div>
-          <div class="row">
-            <label>キー</label>
-            <select id="modeKey">
-              <option value="C" selected>C（メジャー）</option>
-              <option value="Am">Am（マイナー）</option>
-            </select>
-          </div>
-          <div class="row">
-            <label>進行（約10種）</label>
-            <select id="progressionSel"></select>
-          </div>
-          <div class="row">
-            <label>クリック</label>
-            <select id="clickType">
-              <option value="clean" selected>クリーン</option>
-              <option value="soft">ソフト</option>
-              <option value="off">オフ</option>
-            </select>
-          </div>
-        </div>
-      </div>
-      <div class="row" style="margin-top:12px; gap:12px;">
-        <button id="start" class="btn btn-primary">▶ 再生</button>
-        <button id="stop" class="btn btn-danger">■ 停止</button>
-        <span class="tiny" id="timeLeft">00:00</span>
-      </div>
-    </div>
 
-    <div class="panel" style="margin-top:12px;">
-      <h3 style="margin:0 0 8px;">GitHub Pages 公開手順</h3>
-      <ol class="tiny">
-        <li>GitHubで新規リポジトリ（例：<span style="font-family:ui-monospace">drum-bpm-backing</span>）。</li>
-        <li>このHTMLを <span style="font-family:ui-monospace">index.html</span> としてアップロード。</li>
-        <li>Settings → Pages → Source：<span style="font-family:ui-monospace">Deploy from a branch</span>、Branch：<span style="font-family:ui-monospace">main / root</span> を保存。</li>
-        <li>表示URL（<span style="font-family:ui-monospace">https://ユーザー名.github.io/…</span>）へアクセス。</li>
-      </ol>
-    </div>
+        <div class="sliders">
+          <div><label>クリック</label><input id="volClick" type="range" min="0" max="1" step="0.01" value="0.35"/></div>
+          <div><label>ドラム</label><input id="volDrum" type="range" min="0" max="1" step="0.01" value="0.6"/></div>
+          <div><label>ベース</label><input id="volBass" type="range" min="0" max="1" step="0.01" value="0.55"/></div>
+          <div><label>コード</label><input id="volChord" type="range" min="0" max="1" step="0.01" value="0.35"/></div>
+          <div><label>メロディ</label><input id="volMel" type="range" min="0" max="1" step="0.01" value="0.45"/></div>
+        </div>
+
+        <div style="margin-top:12px" class="small hint">キーはCメジャー基準。必要に応じて <span class="kbd">トランスポーズ</span> で移調してください。</div>
+        <div style="margin-top:16px">
+          <label>進行表示（8 bars）</label>
+          <div id="bargrid" class="grid"></div>
+          <div class="row" style="justify-content:space-between;margin-top:6px">
+            <div class="mini mono">現在：<span id="indicator">bar 1 / beat 1</span></div>
+            <div class="mini">ショートカット：<span class="kbd">Space</span> 再生/停止、<span class="kbd">↑↓</span> BPM、<span class="kbd">←→</span> 小節頭ジャンプ</div>
+          </div>
+        </div>
+      </div>
+
+      </div>
   </div>
 
-<script>
-(() => {
-  // ===== 進行（ローマ数字）をキーに応じて和音に展開 =====
-  const MAJOR_SCALE = ['C','D','E','F','G','A','B'];
-  const MINOR_SCALE = ['A','B','C','D','E','F','G'];
-  const SEMI = { C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,F:5,'F#':6,Gb:6,G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11 };
+  <script>
+(function(){ 'use strict';
+// =====================
+// 8小節ループ（Rock固定ドラム） + テイスト切替（Rock/Cool/Pops）
+// =====================
 
-  const PROG_MAJOR = [
-    {id:'I-V-vi-IV', label:'I–V–vi–IV（定番）'},
-    {id:'I-vi-IV-V', label:'I–vi–IV–V'},
-    {id:'I-IV-V-IV', label:'I–IV–V–IV（ロック）'},
-    {id:'vi-IV-I-V', label:'vi–IV–I–V（今風）'},
-    {id:'I-V-ii-IV', label:'I–V–ii–IV（今風）'},
-    {id:'I-iii-vi-IV', label:'I–iii–vi–IV'},
-    {id:'IV-I-V-vi', label:'IV–I–V–vi'},
-    {id:'V-IV-I-V', label:'V–IV–I–V（定番）'},
-    {id:'ii-V-I-vi', label:'ii–V–I–vi'},
-    {id:'I-V-I-V', label:'I–V–I–V（シンプル）'}
-  ];
-  const PROG_MINOR = [
-    {id:'i-VI-III-VII', label:'i–VI–III–VII（定番）'},
-    {id:'i-iv-VII-III', label:'i–iv–VII–III'},
-    {id:'i-V-VI-IV', label:'i–V–VI–IV（Vはメジャー）'},
-    {id:'i-VII-VI-VII', label:'i–VII–VI–VII（今風）'},
-    {id:'i-VI-iv-V', label:'i–VI–iv–V'},
-    {id:'i-III-VII-VI', label:'i–III–VII–VI'},
-    {id:'VI-III-VII-i', label:'VI–III–VII–i'},
-    {id:'i-v-VI-v', label:'i–v–VI–v'},
-    {id:'i-iv-i-V', label:'i–iv–i–V'},
-    {id:'i-i-VI-V', label:'i–i–VI–V（シンプル）'}
-  ];
+// ---- Utils ----
+const $ = (id)=>document.getElementById(id);
+const mtof = (m)=>440*Math.pow(2,(m-69)/12);
+const val = (id, def)=>{ const el=$(id); return (el && el.value!=null)? el.value : def; };
 
-  function romanToIndex(r){ const map={I:0,II:1,III:2,IV:3,V:4,VI:5,VII:6}; const core=r.replace(/[^IVi]/g,''); return map[core.toUpperCase()]; }
-  function isUpper(r){ return /[A-Z]/.test(r[0]); }
-  const NOTE_TO_SEMI = SEMI;
-  function chordToMidis(symbol, octave=4){ const isMinor=/m$/.test(symbol); const root=symbol.replace('m',''); const semi=NOTE_TO_SEMI[root]; const base=12*(octave+1)+semi; return isMinor?[base,base+3,base+7]:[base,base+4,base+7]; }
-  function degreeToChord(rootScale, degreeStr){ const idx=romanToIndex(degreeStr); const rootName=rootScale[idx]; const major=isUpper(degreeStr); const triad=chordToMidis(rootName+(major?'':'m'),4); return {name:rootName+(major?'':'m'), midis:triad}; }
+// ---- Score: Chords per Taste ----
+const chords_rock = [ // Em系 汎用
+  {bar:1, name:"Em", notes:[52,55,59]}, {bar:2, name:"C",  notes:[48,52,55]},
+  {bar:3, name:"G",  notes:[55,59,62]}, {bar:4, name:"D",  notes:[50,54,57]},
+  {bar:5, name:"Em", notes:[52,55,59]}, {bar:6, name:"C",  notes:[48,52,55]},
+  {bar:7, name:"D",  notes:[50,54,57]}, {bar:8, name:"Em", notes:[52,55,59]}
+];
+const chords_cool = [ // Em-D-C-B7 汎用
+  {bar:1, name:"Em", notes:[52,55,59]}, {bar:2, name:"D",  notes:[50,54,57]},
+  {bar:3, name:"C",  notes:[48,52,55]}, {bar:4, name:"B7", notes:[47,51,55]},
+  {bar:5, name:"Em", notes:[52,55,59]}, {bar:6, name:"D",  notes:[50,54,57]},
+  {bar:7, name:"C",  notes:[48,52,55]}, {bar:8, name:"D",  notes:[50,54,57]}
+];
+const chords_pops = [ // Am-F-C-G | F-C/E-Dm-G
+  {bar:1, name:"Am",  notes:[57,60,64]}, {bar:2, name:"F",   notes:[53,57,60]},
+  {bar:3, name:"C",   notes:[60,64,67]}, {bar:4, name:"G",   notes:[55,59,62]},
+  {bar:5, name:"F",   notes:[53,57,60]}, {bar:6, name:"C/E", notes:[64,67,72]},
+  {bar:7, name:"Dm",  notes:[62,65,69]}, {bar:8, name:"G",   notes:[55,59,62]}
+];
+let chordsCurrent = chords_rock;
 
-  // ===== Web Audio =====
-  let ctx, master;
-  const getCtx = ()=>{ if(!ctx){ const AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); master = ctx.createGain(); master.gain.value=0.9; master.connect(ctx.destination);} return ctx; };
-  function makeLPF(cut){ const f=getCtx().createBiquadFilter(); f.type='lowpass'; f.frequency.value=cut; f.Q.value=0.7; return f; }
-  function makeBPF(freq,q=1){ const f=getCtx().createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q; return f; }
-  function makeShaper(amount=0.6){ const ws=new Float32Array(1024); for(let i=0;i<ws.length;i++){ const x=i/ws.length*2-1; ws[i]=Math.tanh(amount*x);} const n=getCtx().createWaveShaper(); n.curve=ws; n.oversample='4x'; return n; }
+// ---- Melodies per Taste (original; inspired by references) ----
+const melody_rock = [
+  {bar:1, beat:0.0, dur:1.5, midi:76},{bar:1, beat:1.5, dur:0.5, midi:74},{bar:1, beat:2.0, dur:1.0, midi:72},{bar:1, beat:3.0, dur:1.0, midi:71},
+  {bar:2, beat:0.0, dur:1.0, midi:69},{bar:2, beat:1.0, dur:1.0, midi:67},{bar:2, beat:2.0, dur:2.0, midi:69},
+  {bar:3, beat:0.0, dur:1.0, midi:71},{bar:3, beat:1.0, dur:1.0, midi:72},{bar:3, beat:2.0, dur:2.0, midi:74},
+  {bar:4, beat:0.0, dur:1.0, midi:74},{bar:4, beat:1.0, dur:0.5, midi:72},{bar:4, beat:1.5, dur:0.5, midi:71},{bar:4, beat:2.0, dur:2.0, midi:69},
+  {bar:5, beat:0.0, dur:2.0, midi:76},{bar:5, beat:2.0, dur:2.0, midi:74},
+  {bar:6, beat:0.0, dur:1.0, midi:72},{bar:6, beat:1.0, dur:1.0, midi:71},{bar:6, beat:2.0, dur:2.0, midi:69},
+  {bar:7, beat:0.0, dur:1.5, midi:71},{bar:7, beat:1.5, dur:0.5, midi:69},{bar:7, beat:2.0, dur:2.0, midi:67},
+  {bar:8, beat:0.0, dur:2.0, midi:71},{bar:8, beat:2.0, dur:2.0, midi:69}
+];
+const melody_cool = [
+  {bar:1, beat:0.0, dur:0.5, midi:67},{bar:1, beat:0.5, dur:0.5, midi:72},{bar:1, beat:1.0, dur:0.5, midi:74},{bar:1, beat:1.5, dur:0.25, midi:76},{bar:1, beat:1.75, dur:0.25, midi:74},{bar:1, beat:2.0, dur:0.5, midi:72},{bar:1, beat:2.5, dur:0.5, midi:67},{bar:1, beat:3.0, dur:1.0, midi:74},
+  {bar:2, beat:0.0, dur:0.5, midi:69},{bar:2, beat:0.5, dur:0.5, midi:74},{bar:2, beat:1.0, dur:0.5, midi:76},{bar:2, beat:1.5, dur:0.25, midi:78},{bar:2, beat:1.75, dur:0.25, midi:76},{bar:2, beat:2.0, dur:0.5, midi:74},{bar:2, beat:2.5, dur:0.5, midi:69},{bar:2, beat:3.0, dur:1.0, midi:81},
+  {bar:3, beat:0.0, dur:0.5, midi:67},{bar:3, beat:0.5, dur:0.5, midi:69},{bar:3, beat:1.0, dur:0.5, midi:72},{bar:3, beat:1.5, dur:0.25, midi:74},{bar:3, beat:1.75, dur:0.25, midi:72},{bar:3, beat:2.0, dur:0.5, midi:69},{bar:3, beat:2.5, dur:0.5, midi:65},{bar:3, beat:3.0, dur:1.0, midi:74},
+  {bar:4, beat:0.0, dur:0.5, midi:67},{bar:4, beat:0.5, dur:0.5, midi:71},{bar:4, beat:1.0, dur:0.5, midi:74},{bar:4, beat:1.5, dur:0.25, midi:76},{bar:4, beat:1.75, dur:0.25, midi:74},{bar:4, beat:2.0, dur:0.5, midi:71},{bar:4, beat:2.5, dur:0.5, midi:67},{bar:4, beat:3.0, dur:1.0, midi:79}
+];
+const melody_pops = [
+  {bar:1, beat:0.0, dur:2.0, midi:72},{bar:1, beat:2.0, dur:2.0, midi:69},
+  {bar:2, beat:0.0, dur:1.5, midi:67},{bar:2, beat:1.5, dur:0.5, midi:69},{bar:2, beat:2.0, dur:2.0, midi:72},
+  {bar:3, beat:0.0, dur:1.0, midi:72},{bar:3, beat:1.0, dur:1.0, midi:74},{bar:3, beat:2.0, dur:2.0, midi:76},
+  {bar:4, beat:0.0, dur:2.0, midi:74},{bar:4, beat:2.0, dur:2.0, midi:72},
+  {bar:5, beat:0.0, dur:2.0, midi:69},{bar:5, beat:2.0, dur:2.0, midi:67},
+  {bar:6, beat:0.0, dur:2.0, midi:69},{bar:6, beat:2.0, dur:2.0, midi:72},
+  {bar:7, beat:0.0, dur:1.5, midi:71},{bar:7, beat:1.5, dur:0.5, midi:69},{bar:7, beat:2.0, dur:2.0, midi:67},
+  {bar:8, beat:0.0, dur:2.0, midi:72},{bar:8, beat:2.0, dur:2.0, midi:74}
+];
 
-  // クリック
-  function scheduleClick(time,isBarHead,vol=0.6,type='clean'){
-    const osc=getCtx().createOscillator(); osc.type='sine';
-    osc.frequency.setValueAtTime(type==='soft'?(isBarHead?1400:1000):(isBarHead?2000:1400), time);
-    const g=getCtx().createGain(); g.gain.value=vol; g.gain.setValueAtTime(0,time); g.gain.linearRampToValueAtTime(1,time+0.003); g.gain.exponentialRampToValueAtTime(0.0001,time+(type==='soft'?0.02:0.022));
-    osc.connect(g).connect(master); osc.start(time); osc.stop(time+0.05);
-  }
+// ---- Audio ----
+let ac, master, bus={}; let running=false; let activeNodes=new Set();
+const track=(n)=>{ try{ activeNodes.add(n); if('onended' in n){ n.onended=()=>activeNodes.delete(n);} }catch(_){} return n; };
+function createCtx(){
+  ac = new (window.AudioContext||window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value=0.9; master.connect(ac.destination);
+  ['click','drum','bass','chord','mel'].forEach(k=>{ bus[k]=ac.createGain(); bus[k].gain.value=0.5; bus[k].connect(master); });
+}
 
-  // ギター（歪みON/OFF対応）
-  function scheduleGuitarChord(time, midis, vol=0.35){
-    const distOn = document.getElementById('distOn').checked;
-    const preBus = getCtx().createGain();
-    const postBus = getCtx().createGain(); postBus.gain.value = vol; postBus.connect(master);
-    if (distOn) {
-      const sh = makeShaper(0.7); const lpf = makeLPF(3800); preBus.connect(sh).connect(lpf).connect(postBus);
-    } else {
-      const lpf = makeLPF(4200); preBus.connect(lpf).connect(postBus);
-    }
-    midis.forEach((m,i)=>{
-      const freq=440*Math.pow(2,(m-69)/12); const det=(i-1)*0.002;
-      const osc1=getCtx().createOscillator(); osc1.type='sawtooth'; osc1.frequency.setValueAtTime(freq*(1+det), time);
-      const osc2=getCtx().createOscillator(); osc2.type='sawtooth'; osc2.frequency.setValueAtTime(freq*(1-det), time);
-      const bp=makeBPF(freq*2,0.8); const eg=getCtx().createGain();
-      eg.gain.setValueAtTime(0,time); eg.gain.linearRampToValueAtTime(1,time+0.004); eg.gain.exponentialRampToValueAtTime(0.0001,time+0.28);
-      osc1.connect(bp); osc2.connect(bp); bp.connect(eg).connect(preBus);
-      osc1.start(time); osc2.start(time); const stopT=time+0.5; osc1.stop(stopT); osc2.stop(stopT);
-    });
-  }
+function playKick(t, vol=1){ const o=track(ac.createOscillator()); const g=track(ac.createGain()); o.type='sine'; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(40,t+0.12); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(1*vol,t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+0.25); o.connect(g).connect(bus.drum); o.start(t); o.stop(t+0.26); }
+function playSnare(t, vol=1){ const len=0.25, buf=ac.createBuffer(1, ac.sampleRate*len, ac.sampleRate), d=buf.getChannelData(0); for(let i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5);} const n=track(ac.createBufferSource()); n.buffer=buf; const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1800; const g=track(ac.createGain()); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.7*vol,t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+0.18); n.connect(hp).connect(g).connect(bus.drum); n.start(t); n.stop(t+0.2); }
+function playHat(t, open=false, vol=1){ const len=open?0.42:0.06, buf=ac.createBuffer(1, ac.sampleRate*len, ac.sampleRate), d=buf.getChannelData(0); for(let i=0;i<d.length;i++){ d[i]=(Math.random()*2-1)*(open?Math.pow(1-i/d.length,0.6):Math.pow(1-i/d.length,2.0)); } const n=track(ac.createBufferSource()); n.buffer=buf; const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=open?5000:9000; const g=track(ac.createGain()); g.gain.value=open?0.32*vol:0.18*vol; n.connect(hp).connect(g).connect(bus.drum); n.start(t); n.stop(t+len+0.02); }
+function playCrash(t, vol=1){ playHat(t,true,1.2*vol); const o=track(ac.createOscillator()); const g=track(ac.createGain()); o.type='triangle'; o.frequency.setValueAtTime(400,t); o.frequency.exponentialRampToValueAtTime(120,t+0.6); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.15*vol,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.7); o.connect(g).connect(bus.drum); o.start(t); o.stop(t+0.75); }
 
-  // ベース
-  function scheduleBass(time,midi,vol=0.25){ const freq=440*Math.pow(2,(midi-69)/12); const osc=getCtx().createOscillator(); osc.type='sine'; osc.frequency.setValueAtTime(freq,time); const lpf=makeLPF(1800); const eg=getCtx().createGain(); eg.gain.setValueAtTime(0,time); eg.gain.linearRampToValueAtTime(1,time+0.006); eg.gain.exponentialRampToValueAtTime(0.0001,time+0.26); const g=getCtx().createGain(); g.gain.value=vol; osc.connect(eg).connect(lpf).connect(g).connect(master); osc.start(time); osc.stop(time+0.35); }
+function tone(t, midi, dur, dest, type='sawtooth', vol=0.3, lpHz=1200){ const o=track(ac.createOscillator()); o.type=type; o.frequency.value=mtof(midi); const v=track(ac.createGain()); v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(vol,t+0.01); v.gain.exponentialRampToValueAtTime(0.0001, t+Math.max(0.05,dur-0.01)); const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lpHz; f.Q.value=0.3; o.connect(f).connect(v).connect(dest); o.start(t); o.stop(t+dur+0.05); }
+function chordPad(t, midis, dur, vol=0.18){ midis.forEach(m=>tone(t,m,dur,bus.chord,'triangle',vol,1400)); }
+function bassNote(t, midi, dur, vol=0.28){ tone(t, midi-12, dur, bus.bass,'sawtooth', vol, 900); }
+function melNote(t, midi, dur, vol=0.24){ if(state.taste==='cool'){ tone(t, midi, dur*0.9, bus.mel,'sawtooth', vol, 2200); } else if(state.taste==='pops'){ tone(t, midi, dur*1.1, bus.mel,'triangle', vol*0.9, 1500); } else { tone(t, midi, dur, bus.mel,'square', vol, 1800); } }
 
-  // ===== メロディ（コードに合う音を自動生成） =====
-  function scheduleMelodyBar(barStartTime, chordMidis){
-    const style = document.getElementById('style').value; // 'rock' | 'pops'
-    const vol = parseFloat(document.getElementById('volMel').value);
-    if (vol <= 0.001) return;
-    const bpm = parseInt(document.getElementById('bpm').value,10);
-    const spb = 60 / bpm; // sec per beat
-    const spe = spb/2;    // eighth
+// ---- State ----
+const state={ bpm:104, transpose:0, bar:1, nextTime:0, taste:'rock' };
+const loopBars=8, beatsPerBar=4; const spb=()=>60/state.bpm;
 
-    // 音色：クリーン寄りのリード（方形＋LPF＋微ビブラート）
-    function note(time, midi, len=0.22){
-      const freq=440*Math.pow(2,(midi-69)/12);
-      const osc = getCtx().createOscillator(); osc.type='square';
-      // ささやかなビブラート
-      const lfo = getCtx().createOscillator(); lfo.type='sine'; lfo.frequency.value=5.2; // Hz
-      const lfoGain = getCtx().createGain(); lfoGain.gain.value = 2; // ±2Hz程度
+// ---- Grid ----
+const grid=$('bargrid'); if(grid){ for(let i=1;i<=8;i++){ const d=document.createElement('div'); d.className='cell'; d.id='cell'+i; grid.appendChild(d);} }
+function updateGrid(){ for(let i=1;i<=8;i++){ const c=$('cell'+i); if(c) c.classList.toggle('active', i===state.bar);} const ind=$('indicator'); if(ind) ind.textContent='bar '+state.bar+' / beat 1'; }
 
-      const lpf = makeLPF(3200);
-      const g   = getCtx().createGain(); g.gain.value = vol;
+// ---- Parts ----
+function scheduleDrums(tBar, barIdx){ const s=spb(); for(let i=0;i<4;i++){ playHat(tBar + s*i, false, 1); playHat(tBar + s*(i+0.5), false, 1); } playSnare(tBar + s*1, 1); playSnare(tBar + s*3, 1); playKick(tBar + s*0, 1); playKick(tBar + s*2, 0.95); if(barIdx%2===0) playKick(tBar + s*2.5, 0.6); if(barIdx===1) playCrash(tBar, 0.8); playHat(tBar + s*3.99, false, 0.85); }
+function bassForChord(name){ const slash=name.split('/'); let root=(slash[1]||slash[0]).replace(/[^A-G#b]/g,''); const map={C:60,'C#':61,Db:61,D:62,'D#':63,Eb:63,E:64,'E#':65,Fb:64,F:65,'F#':66,Gb:66,G:67,'G#':68,Ab:68,A:69,'A#':70,Bb:70,B:71,Cb:71}; const midi = map[root] ?? 60; return midi + state.transpose; }
+function scheduleBass(t, name){ const r=bassForChord(name), s=spb(), five=r+7, three=r+4; const notes=[r,r,five,five,r,r,three,five]; for(let i=0;i<8;i++){ bassNote(t + s*0.5*i, notes[i], 0.46, 0.3); } }
+function scheduleChordBar(t, bar){ const found=chordsCurrent.filter(c=>Math.floor(c.bar)===bar || c.bar===bar || (c.bar>bar && c.bar<bar+1)); const s=spb(); if(found.length===0) return; found.forEach(c=>{ const startBeat=(c.bar%1===0?0: Math.round((c.bar-Math.floor(c.bar))*beatsPerBar)); const durBeats=(c.bar%1===0 && !(bar===8))?4:(4-startBeat); const midis=c.notes.map(n=>n+state.transpose); chordPad(t + s*startBeat, midis, s*durBeats*0.95, 0.16); }); }
+function scheduleMelody(loopStart){ const s=spb(); const sel = state.taste==='cool'?melody_cool : (state.taste==='pops'?melody_pops : melody_rock); for(const ev of sel){ const bar=Math.floor(ev.bar); const barOffset=(ev.bar%1)*beatsPerBar; const when=loopStart + (bar-1)*beatsPerBar*s + (ev.beat+barOffset)*s; const dur=Math.max(0.1, ev.dur*s); if(bar>=1 && bar<=loopBars){ melNote(when, ev.midi+state.transpose, dur, state.taste==='cool'?0.28:(state.taste==='pops'?0.22:0.26)); } } }
+function scheduleClick(t){ const s=spb(); for(let i=0;i<4;i++){ const tt=t+s*i; const o=track(ac.createOscillator()); o.type='square'; o.frequency.value=(i===0?2000:1200); const g=track(ac.createGain()); g.gain.value=(i===0?0.25:0.12); const hp=ac.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=800; o.connect(hp).connect(g).connect(bus.click); o.start(tt); o.stop(tt+0.03); } }
 
-      // EG（短いアタック→減衰）
-      const eg = getCtx().createGain();
-      eg.gain.setValueAtTime(0, time);
-      eg.gain.linearRampToValueAtTime(1, time+0.006);
-      eg.gain.exponentialRampToValueAtTime(0.0001, time + len);
+// ---- Scheduler ----
+let timer=null; const lookahead=25, scheduleAhead=0.25;
+function scheduler(){ const now=ac.currentTime; while(state.nextTime < now + scheduleAhead){ const barStart=state.nextTime; updateGrid(); scheduleClick(barStart); scheduleDrums(barStart, state.bar); const chordHere=chordsCurrent.find(c=>Math.floor(c.bar)===state.bar && (c.bar%1===0)); const name=chordHere?chordHere.name:(state.bar===7?'F':'C'); scheduleBass(barStart, name); scheduleChordBar(barStart, state.bar); if(state.bar===1) scheduleMelody(barStart); state.nextTime += spb()*beatsPerBar; state.bar++; if(state.bar>loopBars) state.bar=1; } timer=setTimeout(scheduler, lookahead); }
 
-      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
-      osc.frequency.setValueAtTime(freq, time);
-      osc.connect(eg).connect(lpf).connect(g).connect(master);
-      lfo.start(time);
-      osc.start(time);
-      const stopT = time + Math.max(0.3, len+0.05);
-      osc.stop(stopT); lfo.stop(stopT);
-    }
+// ---- Transport ----
+async function start(){ if(running) return; if(!ac) createCtx(); try{ if(ac.state==='suspended') await ac.resume(); }catch(_){} bus.click.gain.value=parseFloat(val('volClick', 0.35)); bus.drum.gain.value=parseFloat(val('volDrum', 0.60)); bus.bass.gain.value=parseFloat(val('volBass', 0.55)); bus.chord.gain.value=parseFloat(val('volChord', 0.35)); bus.mel.gain.value=parseFloat(val('volMel', 0.45)); state.bpm=parseInt(val('bpm', 104),10); state.taste=val('taste','rock'); chordsCurrent = state.taste==='cool'?chords_cool : (state.taste==='pops'?chords_pops : chords_rock); state.transpose=parseInt(val('transpose',0),10); state.bar=1; state.nextTime=ac.currentTime+0.1; running=true; const btn=$('btn'); if(btn){ btn.textContent='■ 停止'; btn.classList.add('running'); } scheduler(); }
+function stop(){ running=false; if(timer) clearTimeout(timer); try{ activeNodes.forEach(n=>{ try{ if(n.stop) n.stop(0); }catch(_){} }); activeNodes.clear(); }catch(_){} const btn=$('btn'); if(btn){ btn.textContent='▶ 再生'; btn.classList.remove('running'); } }
 
-    // コードトーンを1オクターブ上に
-    const root = chordMidis[0]+12, third = chordMidis[1]+12, fifth = chordMidis[2]+12;
+// ---- UI ----
+function bindUI(){ const btn=$('btn'); if(btn){ btn.addEventListener('click', ()=>{ if(!running) start(); else stop(); }); } const bpmEl=$('bpm'); if(bpmEl){ bpmEl.addEventListener('change', (e)=>{ state.bpm=parseInt(e.target.value,10); }); } const tasteEl=$('taste'); if(tasteEl){ tasteEl.addEventListener('change', (e)=>{ state.taste=e.target.value; chordsCurrent = state.taste==='cool'?chords_cool : (state.taste==='pops'?chords_pops : chords_rock); }); } const trEl=$('transpose'); if(trEl){ trEl.addEventListener('change', (e)=>{ state.transpose=parseInt(e.target.value,10); }); } window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); if(!running) start(); else stop(); } }); ['click','touchstart'].forEach(evt=>{ window.addEventListener(evt, async ()=>{ try{ if(ac && ac.state==='suspended') await ac.resume(); }catch(_){} }, {once:true}); }); updateGrid(); }
 
-    if (style === 'rock'){
-      // Rock: 8分連続リフ（R-5-R-3 | R-5-R-3）
-      const seq = [root,fifth,root,third, root,fifth,root,third];
-      for (let i=0;i<8;i++) note(barStartTime + i*spe, seq[i], 0.20);
-    } else {
-      // Pops: シンコペ＋パッシング（R - & R - | 3 - & 5 - ）
-      const times = [0, 1*spe, 2*spe, 3*spe, 4*spe, 5*spe, 6*spe, 7*spe];
-      const seq   = [root, root, third, third, fifth, fifth, third, root];
-      const lens  = [0.23,0.18, 0.23,0.18, 0.23,0.18, 0.23,0.18];
-      for (let i=0;i<8;i++) note(barStartTime + times[i], seq[i], lens[i]);
-    }
-  }
+if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', bindUI); } else { bindUI(); }
 
-  // ===== スケジューラ =====
-  let playing=false,nextNoteTime=0,currentBeat=0,beatInBar=0,barForProg=0,timerId=null,endTime=0;
-  const scheduleAhead=0.15; // s
-
-  function schedule(){
-    const now=getCtx().currentTime;
-    while(nextNoteTime < now + scheduleAhead){
-      const clickType=document.getElementById('clickType').value; const clickVol=parseFloat(document.getElementById('volClick').value); if(clickType!=='off') scheduleClick(nextNoteTime, beatInBar===0, clickVol, clickType);
-
-      const modeKey=document.getElementById('modeKey').value; const list=(modeKey==='C')?PROG_MAJOR:PROG_MINOR; const sel=document.getElementById('progressionSel').value; const degrees=sel.split('-');
-      const scale=(modeKey==='C')?MAJOR_SCALE:MINOR_SCALE; const chord=degreeToChord(scale, degrees[(barForProg)%degrees.length]); const midis=chord.midis; const bassMidi=midis[0]-12;
-
-      const pattern=document.getElementById('gtrPattern').value; const volG=parseFloat(document.getElementById('volGtr').value); const volB=parseFloat(document.getElementById('volBass').value);
-      if(pattern!=='off'){
-        if(pattern==='13' && (beatInBar===0 || beatInBar===2)) scheduleGuitarChord(nextNoteTime, midis, volG);
-        else if(pattern==='1234') scheduleGuitarChord(nextNoteTime, midis, volG*0.9);
-      }
-      scheduleBass(nextNoteTime, bassMidi, volB);
-
-      // メロディは各小節頭でまとめてスケジュール
-      if (beatInBar === 0) {
-        scheduleMelodyBar(nextNoteTime, midis);
-      }
-
-      // 上部インジケータ更新（棒×4）
-      document.querySelectorAll('#beatBars .bar').forEach((b,i)=> b.classList.toggle('active', i===beatInBar));
-
-      advanceNote(); if(nextNoteTime >= endTime){ stop(); break; }
-    }
-  }
-  function advanceNote(){ const bpm=parseInt(document.getElementById('bpm').value,10); const spb=60/bpm; nextNoteTime+=spb; currentBeat++; beatInBar=currentBeat%4; if(beatInBar===0 && currentBeat>0) barForProg++; }
-  function start(){ if(playing) return; getCtx().resume(); playing=true; currentBeat=0; beatInBar=0; barForProg=0; const minutes=parseInt(document.getElementById('minutes').value,10); nextNoteTime=getCtx().currentTime+0.1; endTime=nextNoteTime+minutes*60; timerId=setInterval(schedule,25); }
-  function stop(){ if(!playing) return; playing=false; clearInterval(timerId); timerId=null; document.querySelectorAll('#beatBars .bar').forEach(b=>b.classList.remove('active')); document.getElementById('timeLeft').textContent='00:00'; }
-
-  setInterval(()=>{ if(!playing||!ctx) return; const remain=Math.max(0,endTime-getCtx().currentTime); const m=Math.floor(remain/60), s=Math.floor(remain%60); document.getElementById('timeLeft').textContent=`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }, 250);
-
-  // ===== UI =====
-  const bpm=document.getElementById('bpm'); const bpmNum=document.getElementById('bpmNum'); const syncBPM=v=>{ bpm.value=v; bpmNum.value=v; };
-  bpm.addEventListener('input', e=>syncBPM(e.target.value)); bpmNum.addEventListener('input', e=>syncBPM(e.target.value));
-  const step=d=>{ let v=parseInt(bpm.value,10)+d; v=Math.max(40,Math.min(140,v)); syncBPM(v); };
-  document.getElementById('minus5').onclick=()=>step(-5); document.getElementById('minus1').onclick=()=>step(-1); document.getElementById('plus1').onclick=()=>step(+1); document.getElementById('plus5').onclick=()=>step(+5);
-  document.getElementById('tap').onclick=(()=>{ let taps=[]; return ()=>{ const now=performance.now(); taps=taps.filter(t=>now-t<2000); taps.push(now); if(taps.length>=4){ const dif=taps.slice(1).map((t,i)=>t-taps[i]); const avg=dif.reduce((a,b)=>a+b,0)/dif.length; const b=Math.max(40,Math.min(140,Math.round(60000/avg))); syncBPM(b);} }; })();
-  document.getElementById('start').onclick=start; document.getElementById('stop').onclick=stop;
-
-  // 進行セレクト初期化
-  const progSel=document.getElementById('progressionSel');
-  function refreshProgOptions(){ const modeKey=document.getElementById('modeKey').value; const list=(modeKey==='C')?PROG_MAJOR:PROG_MINOR; progSel.innerHTML=''; list.forEach((p,i)=>{ const opt=document.createElement('option'); opt.value=p.id; opt.textContent=p.label; if(i===0) opt.selected=true; progSel.appendChild(opt); }); }
-  refreshProgOptions(); document.getElementById('modeKey').addEventListener('change', refreshProgOptions);
 })();
 </script>
 </body>
